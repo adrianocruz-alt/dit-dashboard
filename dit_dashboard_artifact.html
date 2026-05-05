@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIT Regional NE — SSE1 Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F4F4F4; color: #1A1A1A; }
+  .header { background: #1A1A1A; color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 14px; }
+  .accent-bar { width: 4px; height: 40px; background: #FFE600; border-radius: 2px; flex-shrink: 0; }
+  .header-title { font-size: 16px; font-weight: 700; }
+  .header-sub { font-size: 11px; color: #888; margin-top: 2px; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .last-update { font-size: 11px; color: #888; }
+  .refresh-btn { background: #FFE600; color: #1A1A1A; border: none; border-radius: 6px; padding: 7px 16px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .refresh-btn:hover { background: #f0d800; }
+  .main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .status-bar { padding: 10px 16px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; border-left: 4px solid #FFE600; background: #fff3cd; display: none; }
+  .status-bar.error   { background: #fde8e8; border-left-color: #e24b4a; display: block; }
+  .status-bar.success { background: #eaf3de; border-left-color: #639922; display: block; }
+  .status-bar.loading { background: #e6f1fb; border-left-color: #378ADD; display: block; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .kpi-card { background: #fff; border-radius: 8px; padding: 14px 18px; border-left: 4px solid #e0e0e0; }
+  .kpi-card.yellow { border-left-color: #FFE600; }
+  .kpi-card.blue   { border-left-color: #378ADD; }
+  .kpi-card.amber  { border-left-color: #BA7517; }
+  .kpi-card.sse    { border-left-color: #FFE600; background: #FFFDE7; }
+  .kpi-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 700; color: #1A1A1A; }
+  .kpi-sub   { font-size: 11px; color: #888; margin-top: 4px; }
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .chart-card { background: #fff; border-radius: 8px; padding: 16px 18px; }
+  .chart-card-title { font-size: 13px; font-weight: 600; color: #1A1A1A; margin-bottom: 12px; }
+  .chart-wrap { position: relative; height: 280px; width: 100%; }
+  .sse1-detail { background: #FFFDE7; border: 2px solid #FFE600; border-radius: 8px; padding: 16px 18px; margin-bottom: 20px; }
+  .sse1-detail-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+  .sse1-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .sse1-kpi { background: #fff; border-radius: 6px; padding: 10px 14px; }
+  .table-card { background: #fff; border-radius: 8px; padding: 16px 18px; margin-bottom: 20px; }
+  .table-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #1A1A1A; color: #fff; padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  td { padding: 7px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  tr:hover td { background: #FAFAFA; }
+  tr.sse1-row td { background: #FFFDE7 !important; font-weight: 600; }
+  .badge { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+  .b-lm  { background: #E6F1FB; color: #185FA5; }
+  .b-svc { background: #FAEEDA; color: #854F0B; }
+  .b-sse { background: #FFE600; color: #1A1A1A; }
+  .mini-bar-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 80px; }
+  .mini-bar-bg { background: #F4F4F4; border-radius: 3px; height: 5px; width: 100%; }
+  .mini-bar-fill { height: 5px; border-radius: 3px; }
+  .legend { display: flex; gap: 16px; font-size: 11px; color: #666; margin-bottom: 10px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .footer { background: #1A1A1A; color: #555; font-size: 10px; padding: 10px 24px; display: flex; justify-content: space-between; }
+  @media (max-width: 900px) {
+    .kpi-grid, .sse1-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="accent-bar"></div>
+  <div>
+    <div class="header-title">DIT Last Mile & SVC — Regional NE</div>
+    <div class="header-sub" id="header-sub">SSE1 Hub Operacional · Carregando...</div>
+  </div>
+  <div class="header-right">
+    <span class="last-update" id="last-update-label"></span>
+    <button class="refresh-btn" onclick="loadData()">⟳ Atualizar</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="status-bar loading" id="status">Carregando dados do Google Sheets...</div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card yellow"><div class="kpi-label">DIT Total Regional</div><div class="kpi-value" id="kpi-total">—</div><div class="kpi-sub" id="kpi-svcs">—</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Last Mile (L2)</div><div class="kpi-value" id="kpi-lm">—</div><div class="kpi-sub" id="kpi-lm-pct">—</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">SVC (L2)</div><div class="kpi-value" id="kpi-svc">—</div><div class="kpi-sub" id="kpi-svc-pct">—</div></div>
+    <div class="kpi-card sse"><div class="kpi-label">SSE1 — DIT</div><div class="kpi-value" id="kpi-sse1">—</div><div class="kpi-sub" id="kpi-sse1-rank">—</div></div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-card-title">Top causas L0 — Regional</div>
+      <div class="chart-wrap"><canvas id="c1" role="img" aria-label="Top causas L0 regional">Causas DIT regional NE.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">SSE1 — Causas L0 <span class="badge b-sse">★ SSE1</span></div>
+      <div class="chart-wrap"><canvas id="c2" role="img" aria-label="SSE1 causas L0">Causas DIT SSE1.</canvas></div>
+    </div>
+  </div>
+
+  <div class="sse1-detail">
+    <div class="sse1-detail-title">★ SSE1 — Composição DIT <span id="sse1-profile" style="font-size:11px;color:#666;font-weight:400;"></span></div>
+    <div class="sse1-kpi-grid" id="sse1-kpis"></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-title">Ranking por SVC — DIT Total</div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#378ADD;"></span>Last Mile</span>
+      <span><span class="legend-dot" style="background:#BA7517;"></span>SVC</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>SVC</th><th>DIT Total</th><th>% Região</th><th>Last Mile</th><th>SVC</th><th>Distribuição</th><th>Top Causa L0</th></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>SSE1 Hub Operacional · DIT Regional NE</span>
+  <span id="footer-ts"></span>
+</div>
+
+<script>
+// ── URL do Google Sheets publicado como CSV ──────────────────
+var SHEETS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSPyszpvg-O2KPCetOUSNOyKJN_L9Icr07NTRl46GXe-jc7D2zMnfcUZrxy2xoHqoE3Rz3fX5nBoGBz/pub?gid=2054241779&single=true&output=csv';
+// ────────────────────────────────────────────────────────────
+
+var chart1 = null, chart2 = null;
+
+function setStatus(msg, type) {
+  var el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status-bar ' + type;
+}
+
+function parseCSV(text) {
+  var lines = text.trim().split('\n');
+  var headers = lines[0].split(',').map(function(h) { return h.trim().replace(/^"|"$/g, ''); });
+  var rows = [];
+  for (var i = 1; i < lines.length; i++) {
+    var cols = lines[i].split(',').map(function(c) { return c.trim().replace(/^"|"$/g, ''); });
+    if (cols.length === headers.length && cols[0]) {
+      var obj = {};
+      headers.forEach(function(h, idx) { obj[h] = cols[idx]; });
+      rows.push(obj);
+    }
+  }
+  return rows;
+}
+
+function loadData() {
+  setStatus('Carregando dados do Google Sheets...', 'loading');
+  var url = SHEETS_URL + '&t=' + Date.now();
+  fetch(url)
+    .then(function(res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    })
+    .then(function(text) {
+      var rows = parseCSV(text);
+      if (!rows.length) throw new Error('Planilha vazia');
+      renderDashboard(rows);
+      var now = new Date().toLocaleString('pt-BR');
+      setStatus('Dados atualizados — ' + now, 'success');
+      document.getElementById('last-update-label').textContent = now;
+      document.getElementById('footer-ts').textContent = now;
+      document.getElementById('header-sub').textContent = 'SSE1 Hub Operacional · ' + rows.length + ' registros';
+    })
+    .catch(function(e) {
+      setStatus('Erro ao carregar dados: ' + e.message, 'error');
+    });
+}
+
+function renderDashboard(rows) {
+  var svcMap = {};
+  rows.forEach(function(r) {
+    var s = r.SHP_SVC_ID, dit = parseInt(r.DIT_TOTAL) || 0;
+    if (!svcMap[s]) svcMap[s] = { lm: 0, svc: 0, total: 0, l0: {} };
+    svcMap[s].total += dit;
+    if (r.LT_DELAY_CAUSE_L2 === 'Last Mile') svcMap[s].lm += dit;
+    if (r.LT_DELAY_CAUSE_L2 === 'SVC') svcMap[s].svc += dit;
+    svcMap[s].l0[r.LT_DELAY_CAUSE_L0] = (svcMap[s].l0[r.LT_DELAY_CAUSE_L0] || 0) + dit;
+  });
+
+  var svcs = Object.keys(svcMap);
+  var totalGeral = svcs.reduce(function(a,s){ return a + svcMap[s].total; }, 0);
+  var totalLM    = svcs.reduce(function(a,s){ return a + svcMap[s].lm; }, 0);
+  var totalSVC   = svcs.reduce(function(a,s){ return a + svcMap[s].svc; }, 0);
+  var sse1 = svcMap['SSE1'] || { lm:0, svc:0, total:1, l0:{} };
+  var sorted = Object.entries(svcMap).sort(function(a,b){ return b[1].total - a[1].total; });
+
+  document.getElementById('kpi-total').textContent = totalGeral.toLocaleString('pt-BR');
+  document.getElementById('kpi-svcs').textContent = svcs.length + ' SVCs';
+  document.getElementById('kpi-lm').textContent = totalLM.toLocaleString('pt-BR');
+  document.getElementById('kpi-lm-pct').textContent = (totalLM/totalGeral*100).toFixed(1) + '% do total';
+  document.getElementById('kpi-svc').textContent = totalSVC.toLocaleString('pt-BR');
+  document.getElementById('kpi-svc-pct').textContent = (totalSVC/totalGeral*100).toFixed(1) + '% do total';
+  document.getElementById('kpi-sse1').textContent = sse1.total.toLocaleString('pt-BR');
+  var sse1Rank = sorted.findIndex(function(x){ return x[0]==='SSE1'; }) + 1;
+  document.getElementById('kpi-sse1-rank').textContent = (sse1.total/totalGeral*100).toFixed(1) + '% da região · ' + sse1Rank + 'º/' + svcs.length;
+
+  document.getElementById('sse1-profile').textContent =
+    'SVC: ' + Math.round(sse1.svc/sse1.total*100) + '%  ·  LM: ' + Math.round(sse1.lm/sse1.total*100) + '%';
+  var top4 = Object.entries(sse1.l0).sort(function(a,b){ return b[1]-a[1]; }).slice(0,4);
+  document.getElementById('sse1-kpis').innerHTML = top4.map(function(item){
+    return '<div class="sse1-kpi">'
+      + '<div class="kpi-label">' + item[0] + '</div>'
+      + '<div class="kpi-value" style="font-size:20px;">' + item[1].toLocaleString('pt-BR') + '</div>'
+      + '<div class="kpi-sub">' + (item[1]/sse1.total*100).toFixed(1) + '% do DIT SSE1</div>'
+      + '</div>';
+  }).join('');
+
+  document.getElementById('table-body').innerHTML = sorted.map(function(entry, i){
+    var id = entry[0], d = entry[1];
+    var top = Object.entries(d.l0).sort(function(a,b){ return b[1]-a[1]; })[0];
+    var lmPct = Math.round(d.lm/d.total*100);
+    var svcPct = Math.round(d.svc/d.total*100);
+    var isSSE1 = id === 'SSE1';
+    return '<tr class="' + (isSSE1 ? 'sse1-row' : '') + '">'
+      + '<td style="color:#888">' + (i+1) + '</td>'
+      + '<td><strong>' + id + '</strong>' + (isSSE1 ? ' <span class="badge b-sse">★</span>' : '') + '</td>'
+      + '<td><strong>' + d.total.toLocaleString('pt-BR') + '</strong></td>'
+      + '<td>' + (d.total/totalGeral*100).toFixed(1) + '%</td>'
+      + '<td><span class="badge b-lm">' + d.lm.toLocaleString('pt-BR') + ' (' + lmPct + '%)</span></td>'
+      + '<td><span class="badge b-svc">' + d.svc.toLocaleString('pt-BR') + ' (' + svcPct + '%)</span></td>'
+      + '<td><div class="mini-bar-wrap">'
+      + '<div class="mini-bar-bg"><div class="mini-bar-fill" style="background:#378ADD;width:' + lmPct + '%"></div></div>'
+      + '<div class="mini-bar-bg"><div class="mini-bar-fill" style="background:#BA7517;width:' + svcPct + '%"></div></div>'
+      + '</div></td>'
+      + '<td style="color:#666;font-size:11px;">' + (top ? top[0] + ' (' + top[1] + ')' : '—') + '</td>'
+      + '</tr>';
+  }).join('');
+
+  var l0Map = {};
+  rows.forEach(function(r){ l0Map[r.LT_DELAY_CAUSE_L0] = (l0Map[r.LT_DELAY_CAUSE_L0]||0) + (parseInt(r.DIT_TOTAL)||0); });
+  var sl0 = Object.entries(l0Map).sort(function(a,b){ return b[1]-a[1]; }).slice(0,8);
+
+  if (chart1) chart1.destroy();
+  chart1 = new Chart(document.getElementById('c1'), {
+    type: 'bar',
+    data: {
+      labels: sl0.map(function(x){ return x[0].replace('Last Mile ','LM '); }),
+      datasets: [{ data: sl0.map(function(x){ return x[1]; }), backgroundColor: sl0.map(function(x){ return x[0].indexOf('Last Mile')>=0 ? '#378ADD' : '#BA7517'; }) }]
+    },
+    options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}} }
+  });
+
+  var sl0sse = Object.entries(sse1.l0).sort(function(a,b){ return b[1]-a[1]; });
+  if (chart2) chart2.destroy();
+  chart2 = new Chart(document.getElementById('c2'), {
+    type: 'bar',
+    data: {
+      labels: sl0sse.map(function(x){ return x[0].replace('Last Mile ','LM '); }),
+      datasets: [{ data: sl0sse.map(function(x){ return x[1]; }), backgroundColor: sl0sse.map(function(x){ return x[0].indexOf('Last Mile')>=0 ? '#378ADD' : '#BA7517'; }) }]
+    },
+    options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}} }
+  });
+}
+
+window.addEventListener('load', loadData);
+</script>
+</body>
+</html>
